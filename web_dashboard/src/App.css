@@ -1,0 +1,278 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Outfit:wght@500;700&display=swap');
+
+:root {
+  --bg-dark: #0f172a;
+  --bg-card: #1e293b;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  
+  --color-safe: #10b981;
+  --color-safe-dim: rgba(16, 185, 129, 0.2);
+  
+  --color-danger: #ef4444;
+  --color-danger-dim: rgba(239, 68, 68, 0.2);
+  
+  --color-user: #3b82f6;
+  --color-path: #fbbf24;
+  --color-exit: #22d3ee;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+}
+
+/* Layout */
+.dashboard-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 1.5rem;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  padding-bottom: 1rem;
+}
+
+.header-title {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+h1 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.status-badge {
+  padding: 0.5rem 1rem;
+  border-radius: 99px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.status-badge.connected { background: var(--color-safe-dim); color: var(--color-safe); }
+.status-badge.disconnected { background: var(--color-danger-dim); color: var(--color-danger); }
+
+.dashboard-content {
+  display: grid;
+  grid-template-columns: 350px 1fr;
+  gap: 2rem;
+  flex: 1;
+}
+
+/* Left Panel */
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.panel-card, .alert-widget, .route-widget {
+  background: var(--bg-card);
+  border-radius: 16px;
+  padding: 1.5rem;
+  border: 1px solid rgba(255,255,255,0.05);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+}
+
+.alert-widget {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 250px;
+  transition: all 0.3s ease;
+}
+
+.alert-widget.safe { border-top: 4px solid var(--color-safe); }
+.alert-widget.danger { 
+  border: 2px solid var(--color-danger); 
+  background: rgba(239, 68, 68, 0.1);
+}
+.alert-widget.trapped {
+  border: 4px solid var(--color-danger);
+  background: var(--color-danger);
+  animation: flashDanger 1.5s infinite;
+}
+@keyframes flashDanger {
+  0%, 100% { box-shadow: 0 0 20px rgba(239, 68, 68, 0); }
+  50% { box-shadow: 0 0 40px rgba(239, 68, 68, 0.8); }
+}
+
+.alert-widget h2 { margin: 0; font-family: 'Outfit'; font-size: 1.5rem; }
+.alert-widget p { margin: 0; color: var(--text-muted); font-size: 0.95rem; line-height: 1.5; }
+.alert-widget.trapped p { color: white; font-weight: 600; }
+
+.route-widget h3 { font-size: 1.1rem; margin-bottom: 1rem; }
+.route-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: var(--color-path);
+}
+
+.sim-controls h3 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+.subtext { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem; }
+.mt-10 { margin-top: 10px; }
+
+.sim-controls ul { list-style: none; padding: 0; font-size: 0.85rem; color: var(--text-muted); }
+.sim-controls li { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
+
+.btn {
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+  background: rgba(255,255,255,0.1);
+  color: white;
+  transition: 0.2s;
+}
+.btn:hover { background: rgba(255,255,255,0.2); }
+.btn.reset { border: 1px solid rgba(255,255,255,0.2); width: 100%;}
+
+/* Right Panel - Map */
+.map-panel {
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  background: var(--bg-card);
+  border-radius: 20px;
+  padding: 2rem;
+  border: 1px solid rgba(255,255,255,0.05);
+}
+
+.grid-container {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 15px;
+  width: 100%;
+  height: 100%;
+}
+
+.grid-cell {
+  background: rgba(0,0,0,0.3);
+  border-radius: 12px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 2px solid transparent;
+  cursor: pointer;
+  overflow: hidden;
+  user-select: none;
+}
+
+.grid-cell:hover {
+  transform: scale(1.02);
+  border-color: rgba(255,255,255,0.2);
+}
+
+.zone-label {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: rgba(255,255,255,0.4);
+}
+
+/* Cell States */
+.grid-cell.safe { border-color: rgba(255,255,255,0.05); }
+
+.grid-cell.path {
+  background: var(--color-safe-dim);
+  border-color: var(--color-safe);
+  box-shadow: inset 0 0 20px rgba(16, 185, 129, 0.2);
+}
+
+.grid-cell.fire {
+  background: var(--color-danger-dim);
+  border-color: var(--color-danger);
+  box-shadow: inset 0 0 40px rgba(239, 68, 68, 0.4);
+}
+
+.grid-cell.trapped-zone {
+  background: var(--color-danger);
+  border-color: #fff;
+  animation: pulseTrap 1s infinite alternate;
+}
+
+/* Badges / Elements */
+.badges {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.badge.exit {
+  background: var(--color-exit);
+  color: #000;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.user-icon { color: var(--color-user); filter: drop-shadow(0 0 8px var(--color-user)); }
+.fire-icon { color: var(--color-danger); filter: drop-shadow(0 0 10px var(--color-danger)); }
+
+/* Animations */
+.pulse { animation: pulseAnim 2s infinite; }
+.pulse-fast { animation: pulseAnim 0.8s infinite; }
+.wiggle { animation: wiggleAnim 0.3s infinite; }
+.bounce { animation: bounceAnim 1s infinite alternate; }
+.animate-flicker { animation: flickerAnim 0.3s infinite; }
+
+@keyframes pulseAnim {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+@keyframes bounceAnim {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-8px); }
+}
+
+@keyframes wiggleAnim {
+  0% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+  100% { transform: rotate(-5deg); }
+}
+
+@keyframes flickerAnim {
+  0% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.8; transform: scale(1.1); }
+  100% { opacity: 1; transform: scale(0.95); }
+}
+
+@keyframes pulseTrap {
+  0% { transform: scale(1); }
+  100% { transform: scale(1.05); }
+}

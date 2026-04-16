@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fire Control Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --line: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --danger: #ef4444;
+      --warning: #facc15;
+      --safe: #22c55e;
+      --path: #38bdf8;
+    }
+    body { margin: 0; font-family: Arial, sans-serif; background: var(--bg); color: var(--text); }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .top { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    h1 { margin: 0 0 10px; }
+    h3 { margin: 0 0 8px; }
+    .small { color: var(--muted); font-size: 13px; }
+
+    .map-wrap { width: 100%; overflow: auto; }
+    svg { width: 100%; min-height: 470px; background: #0b1220; border-radius: 10px; }
+
+    .zone-rect { stroke: #0b1220; stroke-width: 3; cursor: pointer; transition: transform .12s ease; }
+    .zone-rect:hover { transform: translateY(-2px); }
+    .zone-label { font-size: 16px; font-weight: 700; fill: #0b1220; pointer-events: none; }
+    .zone-meta { font-size: 12px; fill: #0b1220; pointer-events: none; }
+
+    .safe { fill: var(--safe); }
+    .warning { fill: var(--warning); }
+    .danger { fill: var(--danger); }
+
+    .corridor { stroke: #64748b; stroke-width: 6; opacity: .75; }
+    .path-line { stroke: var(--path); stroke-width: 9; fill: none; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px rgba(56,189,248,.45)); }
+    .path-anim {
+      stroke-dasharray: 14 10;
+      animation: dash 1.2s linear infinite;
+    }
+    @keyframes dash { to { stroke-dashoffset: -24; } }
+
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; margin-right: 6px; }
+
+    .trapped-list { margin: 0; padding-left: 18px; }
+    .path-box { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #0b1220; }
+    button { background: #1d4ed8; color: white; border: none; border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+    .user-dot { fill: #60a5fa; stroke: #ffffff; stroke-width: 2; }
+    .user-dot-trapped { fill: #fb7185; }
+    .user-label { font-size: 11px; fill: #f8fafc; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Multi-Zone Fire Control Room</h1>
+
+    <div class="top">
+      <div class="chip">State: <strong id="state">Idle State</strong></div>
+      <div class="chip">Smoke: <strong id="smoke">0</strong></div>
+      <div class="chip">Selected Start: <strong id="selectedStart">zone1</strong></div>
+      <div class="chip">Route Engine: <strong>Dijkstra (weighted)</strong></div>
+      <button id="recalcBtn" type="button">Recalculate From Selected Zone</button>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>2D Building Map</h3>
+        <p class="small">Click a zone to set occupant/firefighter start zone. Path and arrows update in real time.</p>
+        <div class="map-wrap">
+          <svg viewBox="0 0 900 470" role="img" aria-label="Building map with zone states and evacuation path">
+            <line class="corridor" x1="280" y1="130" x2="620" y2="130"/>
+            <line class="corridor" x1="450" y1="130" x2="450" y2="320"/>
+
+            <rect id="zone1" class="zone-rect safe" x="80" y="60" width="220" height="140" rx="12"/>
+            <text class="zone-label" x="95" y="95">ZONE 1</text>
+            <text id="zone1meta" class="zone-meta" x="95" y="120">Temp: -- | Flame: --</text>
+
+            <rect id="zone2" class="zone-rect safe" x="340" y="60" width="220" height="140" rx="12"/>
+            <text class="zone-label" x="355" y="95">ZONE 2</text>
+            <text id="zone2meta" class="zone-meta" x="355" y="120">Temp: -- | Flame: --</text>
+
+            <rect id="zone3" class="zone-rect safe" x="600" y="60" width="220" height="140" rx="12"/>
+            <text class="zone-label" x="615" y="95">ZONE 3</text>
+            <text id="zone3meta" class="zone-meta" x="615" y="120">Temp: -- | Flame: --</text>
+
+            <rect id="exitA" class="zone-rect safe" x="280" y="300" width="160" height="110" rx="12"/>
+            <text class="zone-label" x="295" y="340">EXIT A</text>
+
+            <rect id="exitB" class="zone-rect safe" x="460" y="300" width="160" height="110" rx="12"/>
+            <text class="zone-label" x="475" y="340">EXIT B</text>
+
+            <path id="evacPath" class="path-line path-anim" d="" />
+            <g id="userLayer"></g>
+          </svg>
+        </div>
+
+        <div class="legend">
+          <span><span class="dot" style="background: var(--danger)"></span>Danger</span>
+          <span><span class="dot" style="background: var(--warning)"></span>Warning</span>
+          <span><span class="dot" style="background: var(--safe)"></span>Safe</span>
+          <span><span class="dot" style="background: var(--path)"></span>Active Path</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3>Route Details</h3>
+          <div class="path-box">
+            <div class="small">Weighted Dijkstra</div>
+            <div id="path">No route</div>
+          </div>
+          <div class="path-box">
+            <div class="small">BFS Fallback</div>
+            <div id="pathBfs">No route</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 14px;">
+          <h3>Trapped Users</h3>
+          <ul id="trapped" class="trapped-list"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const points = {
+      zone1: [190, 130],
+      zone2: [450, 130],
+      zone3: [710, 130],
+      exitA: [360, 355],
+      exitB: [540, 355]
+    };
+
+    let snapshotCache = null;
+    let selectedStart = 'zone1';
+
+    const els = {
+      state: document.getElementById('state'),
+      smoke: document.getElementById('smoke'),
+      selectedStart: document.getElementById('selectedStart'),
+      path: document.getElementById('path'),
+      pathBfs: document.getElementById('pathBfs'),
+      pathSvg: document.getElementById('evacPath'),
+      userLayer: document.getElementById('userLayer'),
+      trapped: document.getElementById('trapped'),
+      recalcBtn: document.getElementById('recalcBtn'),
+      zone1meta: document.getElementById('zone1meta'),
+      zone2meta: document.getElementById('zone2meta'),
+      zone3meta: document.getElementById('zone3meta')
+    };
+
+    function applyStatus(nodeId, status) {
+      const node = document.getElementById(nodeId);
+      if (!node) return;
+      node.classList.remove('safe', 'warning', 'danger');
+      node.classList.add(status || 'safe');
+    }
+
+    function routeToPathD(route) {
+      if (!route || route.length < 2) return '';
+      const [x0, y0] = points[route[0]] || [];
+      if (x0 == null) return '';
+      let d = `M ${x0} ${y0}`;
+      for (let i = 1; i < route.length; i += 1) {
+        const point = points[route[i]];
+        if (!point) continue;
+        d += ` L ${point[0]} ${point[1]}`;
+      }
+      return d;
+    }
+
+    async function fetchPath(from, algorithm = 'dijkstra') {
+      const res = await fetch(`/api/path?from=${encodeURIComponent(from)}&algorithm=${encodeURIComponent(algorithm)}`);
+      return res.json();
+    }
+
+    async function recomputeFromSelected() {
+      const [dijkstraResult, bfsResult] = await Promise.all([
+        fetchPath(selectedStart, 'dijkstra'),
+        fetchPath(selectedStart, 'bfs')
+      ]);
+
+      const dijkstraPath = dijkstraResult.path || [];
+      const bfsPath = bfsResult.path || [];
+
+      els.path.textContent = dijkstraPath.length ? dijkstraPath.join(' -> ') : 'No route';
+      els.pathBfs.textContent = bfsPath.length ? bfsPath.join(' -> ') : 'No route';
+      els.pathSvg.setAttribute('d', routeToPathD(dijkstraPath));
+    }
+
+    function renderSnapshot(snapshot) {
+      snapshotCache = snapshot;
+      els.state.textContent = snapshot?.state || 'Unknown';
+      els.smoke.textContent = String(snapshot?.smoke ?? 0);
+
+      const z1 = snapshot?.zones?.zone1 || {};
+      const z2 = snapshot?.zones?.zone2 || {};
+      const z3 = snapshot?.zones?.zone3 || {};
+
+      applyStatus('zone1', z1.status || 'safe');
+      applyStatus('zone2', z2.status || 'safe');
+      applyStatus('zone3', z3.status || 'safe');
+      applyStatus('exitA', 'safe');
+      applyStatus('exitB', 'safe');
+
+      els.zone1meta.textContent = `Temp: ${z1.temp ?? '--'} | Flame: ${z1.flame ?? '--'}`;
+      els.zone2meta.textContent = `Temp: ${z2.temp ?? '--'} | Flame: ${z2.flame ?? '--'}`;
+      els.zone3meta.textContent = `Temp: ${z3.temp ?? '--'} | Flame: ${z3.flame ?? '--'}`;
+
+      recomputeFromSelected().catch(() => {
+        els.path.textContent = 'Route unavailable';
+        els.pathBfs.textContent = 'Route unavailable';
+      });
+    }
+
+    function renderTrapped(users) {
+      els.trapped.innerHTML = '';
+      if (!users || users.length === 0) {
+        els.trapped.innerHTML = '<li>No trapped users reported</li>';
+        return;
+      }
+      users.forEach((u) => {
+        const li = document.createElement('li');
+        li.textContent = `${u.name || u.userId} in ${u.zone}`;
+        els.trapped.appendChild(li);
+      });
+    }
+
+    function renderDetectedUsers(users) {
+      while (els.userLayer.firstChild) els.userLayer.removeChild(els.userLayer.firstChild);
+      if (!Array.isArray(users) || users.length === 0) return;
+
+      const grouped = {};
+      users.forEach((u) => {
+        const zone = u.zone;
+        if (!points[zone]) return;
+        if (!grouped[zone]) grouped[zone] = [];
+        grouped[zone].push(u);
+      });
+
+      Object.entries(grouped).forEach(([zone, zoneUsers]) => {
+        const [baseX, baseY] = points[zone];
+        zoneUsers.slice(0, 6).forEach((u, idx) => {
+          const dx = (idx % 3) * 16 - 16;
+          const dy = Math.floor(idx / 3) * 16 + 20;
+          const x = baseX + dx;
+          const y = baseY + dy;
+
+          const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          dot.setAttribute('cx', x);
+          dot.setAttribute('cy', y);
+          dot.setAttribute('r', 6);
+          dot.setAttribute('class', `user-dot ${u.isTrapped ? 'user-dot-trapped' : ''}`);
+
+          const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          label.setAttribute('x', x + 8);
+          label.setAttribute('y', y + 4);
+          label.setAttribute('class', 'user-label');
+          label.textContent = u.name || u.userId || 'user';
+
+          els.userLayer.appendChild(dot);
+          els.userLayer.appendChild(label);
+        });
+      });
+    }
+
+    ['zone1', 'zone2', 'zone3'].forEach((zoneId) => {
+      const node = document.getElementById(zoneId);
+      node.addEventListener('click', () => {
+        selectedStart = zoneId;
+        els.selectedStart.textContent = zoneId;
+        recomputeFromSelected();
+      });
+    });
+
+    els.recalcBtn.addEventListener('click', () => {
+      recomputeFromSelected();
+    });
+
+    const socket = io();
+    socket.on('system:update', renderSnapshot);
+    socket.on('firefighter:view', (payload) => {
+      renderTrapped(payload?.trappedUsers || []);
+      renderDetectedUsers(payload?.detectedUsers || []);
+    });
+  </script>
+</body>
+</html>
